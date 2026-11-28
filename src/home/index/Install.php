@@ -72,6 +72,11 @@ class Install extends Controller
         ];
 
         $this->assign('boot', $boot);
+        // 预先序列化为字符串，避免模板标签内嵌表达式被引擎误解析（含 | 的常量会与过滤器语法冲突）
+        $this->assign('boot_json', json_encode(
+            $boot,
+            JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        ));
         $this->assign('entrance_url', '/' . ltrim($boot['entrance'], '/'));
         return $this->fetch($installed ? 'installed' : 'index');
     }
@@ -290,10 +295,11 @@ class Install extends Controller
             if ($exists) {
                 return $this->fail('ADMIN_EXISTS', '管理员账号已存在，请更换用户名后重试');
             }
-            // 与 admin/index/Login.php 的 password_verify($明文, $hash) 保持一致
+            // 登录表单提交的是 encrypt.md5(明文)，Login.php 用 password_verify($提交值, $hash) 校验；
+            // 与 admin/user/Info.php 的 password_hash(md5($password), ...) 约定保持一致
             $id = Db::name('user_info')->insertGetId([
                 'username' => $account['username'],
-                'password' => password_hash($account['password'], PASSWORD_DEFAULT),
+                'password' => password_hash(md5($account['password']), PASSWORD_DEFAULT),
                 'nickname' => '超级管理员',
                 'group_id' => 1,
                 'auth_id' => 1,
