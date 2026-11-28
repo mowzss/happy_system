@@ -27,7 +27,7 @@ return [
             // 密码
             'password' => '{DB_PASS}',
             // 端口
-            'hostport' => '3306',
+            'hostport' => '{DB_PORT}',
             // 数据库连接参数
             'params' => [],
             // 数据库编码默认采用utf8
