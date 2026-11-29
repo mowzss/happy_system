@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace app\home\index;
+namespace app\home\install;
 
 use app\common\util\SqlExecutor;
 use app\logic\system\ConfigLogic;
@@ -23,7 +23,7 @@ use Throwable;
  * 4. 数据库配置与系统配置使用 PHP 字面量写入、先备份、原子替换；密码不写入状态文件。
  * 5. 安装拆分为 schema / admin / finalize 三个独立请求，保证新写入的数据库配置在后续请求生效。
  */
-class Install extends Controller
+class Index extends Controller
 {
     /** 允许分发的动作 */
     private const ACTIONS = [
@@ -50,7 +50,7 @@ class Install extends Controller
     {
         parent::initialize();
         $this->app->config->set([
-            'view_dir_name' => 'view' . DIRECTORY_SEPARATOR . 'home_style' . DIRECTORY_SEPARATOR . 'default',
+            'view_dir_name' => 'view' . DIRECTORY_SEPARATOR . 'install_style',
         ], 'view');
     }
 
@@ -79,22 +79,6 @@ class Install extends Controller
         ));
         $this->assign('entrance_url', '/' . ltrim($boot['entrance'], '/'));
         return $this->fetch($installed ? 'installed' : 'index');
-    }
-
-    /**
-     * 旧版「数据库配置」页面地址：保留入口，引导至单页向导
-     */
-    public function data(): string
-    {
-        return $this->fetch('data');
-    }
-
-    /**
-     * 旧版「管理员设置」页面地址：保留入口，引导至单页向导
-     */
-    public function set(): string
-    {
-        return $this->fetch('set');
     }
 
     /**

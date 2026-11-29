@@ -34,7 +34,7 @@ class Base extends Controller
         if ($this->app->config->get('happy.installed', false)) {
             $this->web_config = ConfigLogic::instance()->getConfigValue();
         } else {
-            $this->redirect(aurl('index/install/index'));
+            $this->redirect(hurl('install/index/index'));
         }
         $this->user = UserHelper::instance()->getUserInfo();
         $this->setView();
