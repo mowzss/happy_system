@@ -3,16 +3,16 @@
 
 namespace app\command\system\indexnow;
 
-use think\facade\Log;
-use think\console\Input;
-use think\console\Output;
-use think\console\Command;
-use think\console\input\Option;
-use think\console\input\Argument;
-use think\db\exception\DbException;
 use happy\admin\libs\extend\RuntimeExtend;
+use think\console\Command;
+use think\console\Input;
+use think\console\input\Argument;
+use think\console\input\Option;
+use think\console\Output;
 use think\db\exception\DataNotFoundException;
+use think\db\exception\DbException;
 use think\db\exception\ModelNotFoundException;
+use think\facade\Log;
 
 class IndexNowPush extends Command
 {
@@ -134,13 +134,8 @@ class IndexNowPush extends Command
     protected function updateContent($data, string $content_table): void
     {
         foreach ($data as $key => $value) {
+            $up_data = [];
             $up_data[$this->jsonField] = 1;
-            
-            if (empty($value['extend'])) {
-                $up_data['extend'][$this->upJsonField] = 1;
-            } else {
-                $up_data[$this->jsonField] = 1;
-            }
             $this->app->db->name($content_table)
                 ->json(['extend'])
                 ->where('id', $value['id'])
