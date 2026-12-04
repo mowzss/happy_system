@@ -3,14 +3,15 @@ declare(strict_types=1);
 
 namespace app\command\system\sitemap;
 
-use think\facade\Log;
-use think\console\Input;
-use think\console\Output;
-use think\console\Command;
-use think\console\input\Option;
 use app\model\system\SystemSitemap;
 use happy\admin\libs\extend\RuntimeExtend;
+use happy\admin\libs\extend\SiteMapExtend;
 use happy\admin\libs\extend\SitemapIndexExtend;
+use think\console\Command;
+use think\console\Input;
+use think\console\input\Option;
+use think\console\Output;
+use think\facade\Log;
 
 class SitemapIndex extends Command
 {
@@ -68,13 +69,18 @@ class SitemapIndex extends Command
                 : date('Y-m-d');
             $sitemapIndex->addSitemap((string)$item['url'], $lastmod);
         }
-        
-        // 【修复】URL 用 / 拼接，物理路径用 DIRECTORY_SEPARATOR
-        $fileDir = $this->app->getRootPath() . 'public' . DIRECTORY_SEPARATOR . 'sitemap' . DIRECTORY_SEPARATOR;
-        $fileName = 'sitemap_index.xml';
+
+        // wap 且存在 m_public 时索引写入 m_public/sitemap/，否则沿用 public/sitemap/ 并加 _m 后缀
+        $useMobileRoot = SiteMapExtend::hasMobileRoot($this->app->getRootPath(), $domainType);
+        $fileName = $domainType === 'wap' && !$useMobileRoot ? 'sitemap_index_m.xml' : 'sitemap_index.xml';
+        $fileDir = SiteMapExtend::getPublicRoot($this->app->getRootPath(), $domainType) . 'sitemap' . DIRECTORY_SEPARATOR;
+        if (!is_dir($fileDir) && !mkdir($fileDir, 0755, true) && !is_dir($fileDir)) {
+            $output->error("❌ 索引目录创建失败: {$fileDir}");
+            return;
+        }
         $filePath = $fileDir . $fileName;
         $urlPath = rtrim($this->domain, '/') . '/sitemap/' . $fileName;
-        
+
         $sitemapIndex->saveToFile($filePath);
         
         // 写入数据库
