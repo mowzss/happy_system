@@ -806,6 +806,39 @@ if (!function_exists('seo_head_meta')) {
         return \happy\admin\libs\helper\SeoHeadMetaHelper::instance()->render($info, $list, $total, $web_config, $type);
     }
 }
+if (!function_exists('xz_js_config')) {
+    /**
+     * 输出前台 JS 全局变量 window.XZ 的 JSON 配置
+     *
+     * 供模板以 {:xz_js_config('pc')} 直接内联到 <script>，
+     * 统一处理配置读取与转义，避免模板里散落 PHP 数组。
+     *
+     * @param string $device 设备端：pc|mobile
+     * @return string 已转义可直接内联的 JSON 字符串
+     */
+    function xz_js_config(string $device = 'pc'): string
+    {
+        $config = [
+            'version' => (string)sys_config('static_version', date('md')),
+            'emptyImage' => (string)sys_config('empty_image', ''),
+            'device' => $device === 'mobile' ? 'mobile' : 'pc',
+            'statistics' => [
+                'baiduTongji' => (string)sys_config('baidu_tongji', ''),
+                'ToutiaoPush' => (string)sys_config('toutiao_push', ''),
+                'w51Tongji' => (string)sys_config('51_tongji', ''),
+                'lingQue' => (string)sys_config('51_lingque', ''),
+                'baiduPush' => true,
+                'clarity' => (string)sys_config('clarity', ''),
+                'pushDetailOnly' => true,
+            ],
+        ];
+
+        return json_encode(
+            $config,
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
+        );
+    }
+}
 
 if (!function_exists('table_exists')) {
     /**
