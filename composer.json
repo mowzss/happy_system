@@ -1,6 +1,6 @@
 {
   "name": "mowzs/happy-admin-system",
-  "description": "系统核心模块",
+  "description": "HappyAdmin系统核心",
   "type": "happy-module",
   "authors": [
     {
