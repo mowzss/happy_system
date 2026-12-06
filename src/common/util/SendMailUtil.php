@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace app\common\util;
 
+use PHPMailer\PHPMailer\Exception as MailException;
+use PHPMailer\PHPMailer\PHPMailer;
+use think\db\exception\DataNotFoundException;
+use think\db\exception\DbException;
+use think\db\exception\ModelNotFoundException;
 use think\Exception;
 use think\facade\Log;
-use PHPMailer\PHPMailer\PHPMailer;
-use think\db\exception\DbException;
-use think\db\exception\DataNotFoundException;
-use think\db\exception\ModelNotFoundException;
-use PHPMailer\PHPMailer\Exception as MailException;
 
 class SendMailUtil
 {
@@ -165,6 +165,7 @@ class SendMailUtil
             $this->mail->Password = $this->config['password'];
             $this->mail->SMTPSecure = $this->config['smtp_secure'];
             $this->mail->Port = $this->config['port'];
+            $this->mail->CharSet = $this->config['charset'] ?: 'UTF-8';
             
             // 发件人
             $this->mail->setFrom($this->fromEmail, $this->fromName);
