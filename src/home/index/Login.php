@@ -81,7 +81,12 @@ class Login extends BaseHome
             } catch (\Exception $e) {
                 $this->error($e->getMessage(), '', $this->loginUrl());
             }
-            $user = UserInfo::where('username', $data['username'])->findOrEmpty();
+            $account = trim((string)$data['username']);
+            // 优先按用户名精确匹配，未命中再按手机号查找，兼容账号/手机号两种登录方式
+            $user = UserInfo::where('username', $account)->findOrEmpty();
+            if ($user->isEmpty() && $account !== '') {
+                $user = UserInfo::where('mobile', $account)->findOrEmpty();
+            }
             if ($user->isEmpty()) {
                 $this->error('账号或密码错误', '', $this->loginUrl());
             }
