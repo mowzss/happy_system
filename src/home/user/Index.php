@@ -52,7 +52,33 @@ class Index extends BaseUser
      */
     public function pass(): string
     {
-        
+        if ($this->request->isPost()) {
+            $password = (string)$this->request->post('password', '');
+            $newPassword = (string)$this->request->post('new_password', '');
+            $confirmPassword = (string)$this->request->post('new_password1', '');
+
+            // 前端已按全站约定提交 md5(明文)，这里只接受 32 位 md5 串
+            if (!preg_match('/^[a-f0-9]{32}$/i', $password)
+                || !preg_match('/^[a-f0-9]{32}$/i', $newPassword)
+                || !preg_match('/^[a-f0-9]{32}$/i', $confirmPassword)) {
+                $this->error('密码格式不正确');
+            }
+            if ($newPassword !== $confirmPassword) {
+                $this->error('两次输入的新密码不一致');
+            }
+
+            $user = UserInfo::findOrEmpty($this->user['id']);
+            if ($user->isEmpty()) {
+                $this->error('用户不存在');
+            }
+            if (!password_verify($password, $user->password)) {
+                $this->error('原密码不正确');
+            }
+
+            $user->password = password_hash($newPassword, PASSWORD_DEFAULT);
+            $user->save();
+            $this->success('密码修改成功');
+        }
         return $this->fetch();
     }
     
