@@ -230,6 +230,25 @@ VALUES (60, 'site_logo_image', 'image', 'OpenGraph默认图片', 1, '',
 INSERT INTO `ha_system_config`
 VALUES (61, 'site_subtitle', 'text', '网站副标题', 1, '', '显示在网站顶部信息条等位置的副标题。', '', '', 18, 'system',
         1, 1795919698, 1795919698);
+-- Api设置（group 9）：统计/推送相关密钥与域名，供前端统计代码与百度推送使用
+INSERT INTO `ha_system_config`
+VALUES (62, 'baidu_tag_api', 'text', '百度 ApiId Key', 9, '', '', '', '', 0, 'system', 1, 1795919698, 1795919698);
+INSERT INTO `ha_system_config`
+VALUES (63, 'baidu_tag_secret', 'text', '百度 Secret Key', 9, '', '', '', '', 0, 'system', 1, 1795919698, 1795919698);
+INSERT INTO `ha_system_config`
+VALUES (64, 'baidu_tongji', 'text', '百度统计', 9, '', '', '', '', 0, 'system', 1, 1795919698, 1795919698);
+INSERT INTO `ha_system_config`
+VALUES (65, 'toutiao_push', 'text', '头条PUSH', 9, '', '', '', '', 0, 'system', 1, 1795919698, 1795919698);
+INSERT INTO `ha_system_config`
+VALUES (66, 'clarity', 'text', '必应clarity', 9, '', '', '', '', 0, 'system', 1, 1795919698, 1795919698);
+INSERT INTO `ha_system_config`
+VALUES (67, '51_tongji', 'text', '51统计', 9, '', '', '', '', 0, 'system', 1, 1795919698, 1795919698);
+INSERT INTO `ha_system_config`
+VALUES (68, '51_lingque', 'text', '51灵雀', 9, '', '', '', '', 0, 'system', 1, 1795919698, 1795919698);
+INSERT INTO `ha_system_config`
+VALUES (69, 'baidu_push_domain', 'text', '百度 PUSH 域名', 9, '', '推送域名，需包含http://或https:// 无需/结尾；必须与百度站长平台中已验证的站点一致', '', '', 0, 'system', 1, 1795919698, 1795919698);
+INSERT INTO `ha_system_config`
+VALUES (70, 'baidu_push_token', 'text', '百度 PUSH Token', 9, '', '百度站长平台推送令牌', '', '', 0, 'system', 1, 1795919698, 1795919698);
 
 CREATE TABLE `ha_system_config_group`
 (
