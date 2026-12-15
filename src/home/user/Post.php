@@ -69,6 +69,10 @@ class Post extends BaseUser
             foreach ($items as $item) {
                 $item['module'] = $module;
                 $item['module_title'] = $meta['title'];
+                // 前台内容详情统一由各模块 Details 控制器承载，与 ContentBaseLogic::getInfo() 的
+                // canonical URL 保持一致：hurl("{module}/details/index", ['id'=>...])
+                // 不能用 {module}/content/index —— 各模块并无 Content 控制器。
+                $item['content_url'] = (string)hurl("{$module}/details/index", ['id' => (int)$item['id']]);
                 $item['status_text'] = match ((int)$item['status']) {
                     0 => '审核中',
                     1 => '已通过',
@@ -374,7 +378,18 @@ class Post extends BaseUser
             if (empty($cids)) {
                 continue;
             }
-            $columns = Db::name($dir . '_column')->whereIn('id', $cids)->column('title', 'id');
+            // 结构化输出栏目：模板 volist 的 key 属性是自增序号而非数组键，
+            // 显式给出 module/cid/title 可避免栏目ID与频道标识错位。
+            $columnRows = Db::name($dir . '_column')->whereIn('id', $cids)
+                ->field('id,title')->order('id', 'asc')->select()->toArray();
+            $columns = [];
+            foreach ($columnRows as $col) {
+                $columns[] = [
+                    'module' => $dir,
+                    'cid' => (int)$col['id'],
+                    'title' => (string)$col['title'],
+                ];
+            }
             $result[$dir] = [
                 'title' => $title,
                 'columns' => $columns,
