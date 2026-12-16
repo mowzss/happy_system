@@ -16,8 +16,10 @@ use Throwable;
 /**
  * 会员投稿
  *
- * 频道开关、审核开关、栏目白名单全部来自 system_config（{module}.user_post_*）：
- * - 配置项不存在一律按未开启处理（enable=0 / audit=1 / cids=空）
+ * 频道开关、审核开关来自 system_config（{module}.user_post_enable / user_post_audit）；
+ * 投稿资格下沉到栏目自身：{module}_column.extend JSON 中的 allow_post=1 才允许投稿：
+ * - 配置项不存在一律按未开启处理（enable=0 / audit=1）
+ * - 栏目 extend 缺失或 allow_post 非 1 一律拒绝投稿
  * - 仅允许编辑/删除本人且 status=0（未审）的内容
  * - uid/status/mid/module 全部服务端强制，绝不接受前端指定
  */
@@ -277,7 +279,7 @@ class Post extends BaseUser
     }
 
     /**
-     * 校验频道开关 + 栏目白名单，反查 mid
+     * 校验频道开关 + 栏目投稿资格（栏目 extend.allow_post），反查 mid
      * @param string $module
      * @param int $cid
      * @return array{mid:int,cids:array,title:string}
@@ -290,33 +292,37 @@ class Post extends BaseUser
         if ((int)sys_config($module . '.user_post_enable', 0) !== 1) {
             $this->error('该频道未开放投稿');
         }
-        $cids = $this->parseCids((string)sys_config($module . '.user_post_cids', ''));
-        if (empty($cids) || !in_array($cid, $cids, true)) {
-            $this->error('该栏目不允许投稿');
-        }
-        $mid = Db::name($module . '_column')->where('id', $cid)->value('mid');
-        if (empty($mid)) {
+        $column = Db::name($module . '_column')->where('id', $cid)->field('mid,extend')->find();
+        if (empty($column)) {
             $this->error('栏目不存在');
         }
+        if (!$this->columnAllowsPost($column['extend'] ?? '')) {
+            $this->error('该栏目不允许投稿');
+        }
+        $mid = $column['mid'];
+        if (empty($mid)) {
+            $this->error('栏目未设置所属模型');
+        }
         $title = Db::name('system_module')->where('dir', $module)->value('title') ?: $module;
-        return ['module' => $module, 'mid' => (int)$mid, 'cids' => $cids, 'title' => (string)$title];
+        // cids 保留为「本频道允许投稿的栏目ID」供 trait 收敛表单字段，此处只需包含当前 cid
+        return ['module' => $module, 'mid' => (int)$mid, 'cids' => [$cid], 'title' => (string)$title];
     }
 
     /**
-     * 解析栏目白名单
-     * @param string $raw
-     * @return array<int>
+     * 判断栏目扩展配置是否允许投稿
+     * @param mixed $raw 栏目 extend（数组或JSON字符串）
+     * @return bool
      */
-    private function parseCids(string $raw): array
+    private function columnAllowsPost(mixed $raw): bool
     {
-        $cids = [];
-        foreach (explode(',', $raw) as $piece) {
-            $piece = trim($piece);
-            if ($piece !== '' && ctype_digit($piece)) {
-                $cids[] = (int)$piece;
-            }
+        if (is_array($raw)) {
+            $extend = $raw;
+        } elseif (is_string($raw) && $raw !== '') {
+            $extend = json_decode($raw, true);
+        } else {
+            $extend = [];
         }
-        return array_values(array_unique($cids));
+        return is_array($extend) && (int)($extend['allow_post'] ?? 0) === 1;
     }
 
     /**
@@ -374,21 +380,29 @@ class Post extends BaseUser
             if ((int)sys_config($dir . '.user_post_enable', 0) !== 1) {
                 continue;
             }
-            $cids = $this->parseCids((string)sys_config($dir . '.user_post_cids', ''));
-            if (empty($cids)) {
-                continue;
-            }
-            // 结构化输出栏目：模板 volist 的 key 属性是自增序号而非数组键，
-            // 显式给出 module/cid/title 可避免栏目ID与频道标识错位。
-            $columnRows = Db::name($dir . '_column')->whereIn('id', $cids)
-                ->field('id,title')->order('id', 'asc')->select()->toArray();
+            // 投稿资格以栏目 extend.allow_post 为准（取代旧全局白名单 user_post_cids）。
+            // JSON 列无法用普通 where 高效过滤，栏目量最多数百条，取回后在 PHP 侧判断。
+            $columnRows = Db::name($dir . '_column')
+                ->field('id,title,mid,extend')->order('id', 'asc')->select()->toArray();
             $columns = [];
             foreach ($columnRows as $col) {
+                if (!$this->columnAllowsPost($col['extend'] ?? '')) {
+                    continue;
+                }
+                // 只列内容栏目（mid>0），与后台表单 extend[allow_post] 的收敛规则一致
+                if ((int)($col['mid'] ?? 0) <= 0) {
+                    continue;
+                }
+                // 结构化输出栏目：模板 volist 的 key 属性是自增序号而非数组键，
+                // 显式给出 module/cid/title 可避免栏目ID与频道标识错位。
                 $columns[] = [
                     'module' => $dir,
                     'cid' => (int)$col['id'],
                     'title' => (string)$col['title'],
                 ];
+            }
+            if (empty($columns)) {
+                continue;
             }
             $result[$dir] = [
                 'title' => $title,
