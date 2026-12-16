@@ -309,6 +309,35 @@ class Post extends BaseUser
     }
 
     /**
+     * 合并字段定义（ContentFormTrait 的宿主契约方法）
+     *
+     * 与后台 CrudTrait::mergeFields 行为一致：按指定键，同名覆盖、异名追加。
+     * 后台 ContentAdmin 因同时 use CrudTrait 而自带此方法；会员投稿的 Post 只 use
+     * ContentFormTrait，需自行提供，否则表单字段合并时触发 undefined method。
+     *
+     * @param array $existing_fields
+     * @param array $new_fields
+     * @param string $key
+     * @return array
+     */
+    protected function mergeFields(array $existing_fields, array $new_fields, string $key = 'name'): array
+    {
+        $field_map = [];
+        foreach ($existing_fields as $index => $field) {
+            $field_map[$field[$key]] = $index;
+        }
+        foreach ($new_fields as $new_field) {
+            if (isset($field_map[$new_field[$key]])) {
+                $index = $field_map[$new_field[$key]];
+                $existing_fields[$index] = array_merge($existing_fields[$index], $new_field);
+            } else {
+                $existing_fields[] = $new_field;
+            }
+        }
+        return $existing_fields;
+    }
+
+    /**
      * 判断栏目扩展配置是否允许投稿
      * @param mixed $raw 栏目 extend（数组或JSON字符串）
      * @return bool
