@@ -85,7 +85,7 @@ class Post extends BaseUser
                 $rows[] = $item;
             }
         }
-        usort($rows, fn($a, $b) => (int)$b['create_time'] <=> (int)$a['create_time']);
+        usort($rows, fn ($a, $b) => (int)$b['create_time'] <=> (int)$a['create_time']);
         $this->assign([
             'list' => $rows,
             'channels' => $channels,
@@ -412,32 +412,82 @@ class Post extends BaseUser
             // 投稿资格以栏目 extend.allow_post 为准（取代旧全局白名单 user_post_cids）。
             // JSON 列无法用普通 where 高效过滤，栏目量最多数百条，取回后在 PHP 侧判断。
             $columnRows = Db::name($dir . '_column')
-                ->field('id,title,mid,extend')->order('id', 'asc')->select()->toArray();
-            $columns = [];
+                ->field('id,pid,title,mid,extend')->order('pid', 'asc')->order('id', 'asc')->select()->toArray();
+            $allowed = [];
             foreach ($columnRows as $col) {
-                if (!$this->columnAllowsPost($col['extend'] ?? '')) {
-                    continue;
-                }
                 // 只列内容栏目（mid>0），与后台表单 extend[allow_post] 的收敛规则一致
-                if ((int)($col['mid'] ?? 0) <= 0) {
+                if ((int)($col['mid'] ?? 0) <= 0 || !$this->columnAllowsPost($col['extend'] ?? '')) {
                     continue;
                 }
-                // 结构化输出栏目：模板 volist 的 key 属性是自增序号而非数组键，
-                // 显式给出 module/cid/title 可避免栏目ID与频道标识错位。
-                $columns[] = [
-                    'module' => $dir,
-                    'cid' => (int)$col['id'],
-                    'title' => (string)$col['title'],
-                ];
+                $allowed[(int)$col['id']] = true;
             }
-            if (empty($columns)) {
+            if (empty($allowed)) {
                 continue;
             }
+            // 按 pid 展开为带层级的扁平列表：不可投稿的父栏目保留为分组节点（灰显不可点）
             $result[$dir] = [
                 'title' => $title,
-                'columns' => $columns,
+                'columns' => $this->buildColumnTreeRows($columnRows, $allowed, $dir),
             ];
         }
         return $result;
+    }
+
+    /**
+     * 把栏目按 pid 展开为带层级的扁平列表（深度优先）。
+     * 不可投稿节点保留用于展示层级，但 can_post=false、url 为空。
+     */
+    private function buildColumnTreeRows(array $rows, array $allowed, string $dir): array
+    {
+        $children = [];
+        foreach ($rows as $row) {
+            $children[(int)($row['pid'] ?? 0)][] = $row;
+        }
+        $list = [];
+        $emitted = [];
+        $walk = function (int $pid, int $level) use (&$walk, &$list, &$emitted, $children, $allowed, $dir): void {
+            foreach ($children[$pid] ?? [] as $row) {
+                $id = (int)($row['id'] ?? 0);
+                // 跳过自引用/非法节点，避免父栏目数据异常时死循环
+                if ($id <= 0 || $id === $pid) {
+                    continue;
+                }
+                $emitted[$id] = true;
+                $canPost = isset($allowed[$id]);
+                // 有子栏目的节点一律作为分组标题独占一行（即便自身可投稿），
+                // 否则父栏目会与子栏目一起顺排，层级信息丢失。
+                $hasChildren = !empty($children[$id]);
+                $list[] = [
+                    'module' => $dir,
+                    'cid' => $id,
+                    'title' => (string)($row['title'] ?? ''),
+                    'pad' => 12 + $level * 22,
+                    'prefix' => ($level > 0) ? str_repeat('　', $level - 1) . '└ ' : '',
+                    'is_group' => $hasChildren || !$canPost,
+                    'can_post' => $canPost,
+                    'url' => $canPost ? (string)urls('user/post/add', ['module' => $dir, 'cid' => $id]) : '',
+                ];
+                $walk($id, $level + 1);
+            }
+        };
+        $walk(0, 0);
+        // 兜底：pid 指向不存在父节点的孤儿栏目
+        foreach ($rows as $row) {
+            $id = (int)($row['id'] ?? 0);
+            if ($id <= 0 || isset($emitted[$id]) || !isset($allowed[$id])) {
+                continue;
+            }
+            $list[] = [
+                'module' => $dir,
+                'cid' => $id,
+                'title' => (string)($row['title'] ?? ''),
+                'pad' => 12,
+                'prefix' => '',
+                'is_group' => false,
+                'can_post' => true,
+                'url' => (string)urls('user/post/add', ['module' => $dir, 'cid' => $id]),
+            ];
+        }
+        return $list;
     }
 }
