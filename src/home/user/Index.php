@@ -102,7 +102,7 @@ class Index extends BaseUser
             $this->app->session->set('user', (new \app\model\user\UserInfo())->findOrEmpty($this->user['id'])->toArray());
             $this->success('资料更新成功');
         }
-        $this->assign(['forms_html' => Forms::instance()->setValue($this->user)->render($this->getProfileForms(), '', 'code')]);
+        $this->assign(['forms_html' => Forms::instance()->setValue($this->user)->render($this->getProfileForms(), 'form_user', 'code')]);
         return $this->fetch();
     }
     
