@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace app\home\user;
 
-use think\Exception;
-use happy\admin\libs\Forms;
+use app\common\controllers\BaseUser;
 use app\model\user\UserInfo;
 use app\model\user\UserLoginLog;
-use think\db\exception\DbException;
-use app\common\controllers\BaseUser;
+use happy\admin\libs\Forms;
+use happy\admin\libs\helper\EventHelper;
 use think\db\exception\DataNotFoundException;
+use think\db\exception\DbException;
 use think\db\exception\ModelNotFoundException;
+use think\Exception;
 
 class Index extends BaseUser
 {
@@ -105,8 +106,25 @@ class Index extends BaseUser
         $this->assign(['forms_html' => Forms::instance()->setValue($this->user)->render($this->getProfileForms(), 'form_user', 'code')]);
         return $this->fetch();
     }
-    
-    
+
+
+    /**
+     * 安全退出
+     * 登录态由 session('user') 决定，UserToken Cookie 仅为 CDN 缓存标记（Base::initialize 会自动补写），
+     * 因此必须同时清除 session 与 Cookie，否则退出后仍被判定为登录。
+     * @return void
+     */
+    public function logout(): void
+    {
+        $user_data = $this->user ?: [];
+        $this->app->session->delete('user');
+        if ($this->app->cookie->has('UserToken')) {
+            $this->app->cookie->delete('UserToken');
+        }
+        EventHelper::instance()->listen('UserLogout', $user_data);
+        $this->success('您已安全退出', [], urls('index/index/index'));
+    }
+
     /**
      * @return array
      */
