@@ -7,6 +7,7 @@ namespace app\home\user;
 use app\common\controllers\BaseUser;
 use app\model\user\UserInfo;
 use app\model\user\UserLoginLog;
+use app\model\user\UserOauth;
 use happy\admin\libs\Forms;
 use happy\admin\libs\helper\EventHelper;
 use think\db\exception\DataNotFoundException;
@@ -107,6 +108,65 @@ class Index extends BaseUser
         return $this->fetch();
     }
 
+
+    /**
+     * 第三方账号管理：展示已绑定平台与可绑定入口
+     * @return string
+     */
+    public function oauth(): string
+    {
+        $platforms = \app\home\index\Login::platforms();
+        $binds = UserOauth::where('uid', $this->user['id'])->select()->toArray();
+        $bound = [];
+        foreach ($binds as $bind) {
+            $bound[$bind['type']] = $bind;
+        }
+
+        $list = [];
+        foreach ($platforms as $type => $platform) {
+            if (empty($platform['web'])) {
+                continue;
+            }
+            $keys = array_values($platform['keys'] ?? []);
+            $enabled = true;
+            foreach ($keys as $config_name) {
+                if (trim((string)sys_config($config_name, '')) === '') {
+                    $enabled = false;
+                    break;
+                }
+            }
+            $item = [
+                'type' => $type,
+                'name' => $platform['name'],
+                'enabled' => $enabled ? 1 : 0,
+                'bound' => isset($bound[$type]) ? 1 : 0,
+                'nickname' => $bound[$type]['nickname'] ?? '',
+                'bind_url' => urls('index/login/bind', ['type' => $type]),
+                'unbind_url' => urls('user/index/unbind', ['type' => $type]),
+            ];
+            $list[] = $item;
+        }
+        $this->assign('oauth_list', $list);
+        return $this->fetch();
+    }
+
+    /**
+     * 解绑第三方账号
+     * @return void
+     */
+    public function unbind(): void
+    {
+        if (!$this->request->isPost()) {
+            $this->error('请求方式不正确', '', urls('user/index/oauth'));
+        }
+        $type = strtolower(trim((string)$this->request->param('type', '')));
+        $platforms = \app\home\index\Login::platforms();
+        if (!isset($platforms[$type])) {
+            $this->error('不支持的绑定方式', '', urls('user/index/oauth'));
+        }
+        UserOauth::where(['uid' => $this->user['id'], 'type' => $type])->delete();
+        $this->success('已解除绑定', [], urls('user/index/oauth'));
+    }
 
     /**
      * 安全退出

@@ -132,7 +132,14 @@ class Login extends BaseApi
         $user->last_time = time();
         $user->mobile = null;
         $user->save();
-        UserOauth::create(['uid' => $user->id, 'type' => 'wxxcx', 'openid' => $wx_user_info['openid'], 'unionid' => $wx_user_info['unionid']]);
+        UserOauth::create([
+            'uid' => $user->id,
+            'type' => 'wxxcx',
+            'openid' => $wx_user_info['openid'],
+            'unionid' => (string)($wx_user_info['unionid'] ?? ''),
+            'nickname' => mb_substr(trim((string)($wx_user_info['nickname'] ?? '')), 0, 64),
+            'avatar' => mb_substr((string)($wx_user_info['avatar'] ?? ''), 0, 500),
+        ]);
         return $user;
     }
 

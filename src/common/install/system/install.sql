@@ -263,6 +263,22 @@ VALUES (72, 'sms_region_id', 'text', 'RegionId', 5, '', '阿里云地域 ID，�
 INSERT INTO `ha_system_config`
 VALUES (73, 'sms_endpoint', 'text', 'Endpoint', 5, '', '号码认证服务接入点，默认 dypnsapi.aliyuncs.com',
         'dypnsapi.aliyuncs.com', '', 0, 'system', 1, 1797568800, 1797568800);
+INSERT INTO `ha_system_config`
+VALUES (74, 'oauth_qq_appid', 'text', 'QQ AppID', 11, '', 'QQ 互联应用的 AppID，留空则不展示 QQ 登录入口', '', '',
+        0, 'system', 1, 1797568800, 1797568800);
+INSERT INTO `ha_system_config`
+VALUES (75, 'oauth_qq_appkey', 'text', 'QQ AppKey', 11, '', 'QQ 互联应用的 AppKey', '', '', 0, 'system', 1,
+        1797568800, 1797568800);
+INSERT INTO `ha_system_config`
+VALUES (76, 'oauth_qq_redirect_uri', 'text', 'QQ 回调地址', 11, '',
+        '需与 QQ 互联后台登记的回调地址完全一致；留空则自动使用「网站域名 + /oauth/qq.html」', '', '', 0, 'system',
+        1, 1797568800, 1797568800);
+INSERT INTO `ha_system_config`
+VALUES (77, 'oauth_wxxcx_appid', 'text', '微信小程序 AppID', 11, '', '微信小程序 AppID，用于小程序 code 换取 openid',
+        '', '', 0, 'system', 1, 1797568800, 1797568800);
+INSERT INTO `ha_system_config`
+VALUES (78, 'oauth_wxxcx_appsecret', 'text', '微信小程序 AppSecret', 11, '', '微信小程序 AppSecret，请勿对外泄露', '',
+        '', 0, 'system', 1, 1797568800, 1797568800);
 
 CREATE TABLE `ha_system_config_group`
 (
@@ -294,6 +310,8 @@ INSERT INTO `ha_system_config_group`
 VALUES (9, 'Api设置', 1, 'system', 1);
 INSERT INTO `ha_system_config_group`
 VALUES (10, '通知管理', 1, 'system', 1);
+INSERT INTO `ha_system_config_group`
+VALUES (11, '第三方登录', 1, 'system', 1);
 
 CREATE TABLE `ha_system_event`
 (
@@ -577,6 +595,8 @@ INSERT INTO `ha_system_nav`
 VALUES (8, 4, '积分记录', '', 'pc_user', '', '', 'user/points_log/index', '', 1, '', 0, 1, NULL);
 INSERT INTO `ha_system_nav`
 VALUES (9, 4, '登录记录', '', 'pc_user', '', '', 'user/login_log/index', '', 1, '', 0, 1, NULL);
+INSERT INTO `ha_system_nav`
+VALUES (10, 4, '第三方账号', '', 'pc_user', '', '', 'user/index/oauth', '', 1, '', 30, 1, NULL);
 
 CREATE TABLE `ha_system_operation_log`
 (
@@ -777,6 +797,9 @@ CREATE TABLE `ha_user_oauth`
     `uid`         int(11)     NOT NULL COMMENT '用户id',
     `type`        varchar(64) NOT NULL COMMENT 'oauth类型',
     `openid`      varchar(64) NOT NULL COMMENT '唯一码',
+    `unionid`  varchar(64)  NOT NULL DEFAULT '' COMMENT '第三方统一ID',
+    `nickname` varchar(64)  NOT NULL DEFAULT '' COMMENT '第三方昵称',
+    `avatar`   varchar(500) NOT NULL DEFAULT '' COMMENT '第三方头像',
     `create_time` int(11)     NOT NULL DEFAULT '0' COMMENT '创建日期',
     `update_time` int(11) NOT NULL DEFAULT '0' COMMENT '更新日期'
 ) ENGINE = InnoDB
@@ -931,8 +954,9 @@ ALTER TABLE `ha_user_login_log`
 
 ALTER TABLE `ha_user_oauth`
     ADD PRIMARY KEY (`id`),
+    ADD UNIQUE KEY `uk_type_openid` (`type`, `openid`),
     ADD KEY `typeanduid` (`type`, `uid`),
-    ADD KEY `type` (`type`, `openid`);
+    ADD KEY `idx_type_unionid` (`type`, `unionid`);
 
 ALTER TABLE `ha_user_points_log`
     ADD PRIMARY KEY (`id`),
