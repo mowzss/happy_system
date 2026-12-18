@@ -46,7 +46,7 @@
         "public/router.php": "stc/public/router.php",
         "think": "stc/think"
       },
-      "del": true
+      "del": false
     }
   }
 }
