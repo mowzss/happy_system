@@ -115,16 +115,20 @@ VALUES (26, 'icp_number', 'text', 'ICP备案号', 1, '', '', 'XICP备XXXXX号', 
 INSERT INTO `ha_system_config`
 VALUES (27, 'wa_number', 'text', '网安备案号', 1, '', '', '', NULL, 11, 'system', 1, 1736213129, 1736213129);
 INSERT INTO `ha_system_config`
-VALUES (28, 'sms_access_key_id ', 'text', '阿里AccessKeyId', 5, '', '', '', NULL, 0, 'system', 1, 1736217060,
+VALUES (28, 'sms_access_key_id', 'text', '阿里 AccessKey ID', 5, '', '号码认证服务（Dypnsapi）的 AccessKey ID', '', NULL,
+        0, 'system', 1, 1736217060,
         1736217060);
 INSERT INTO `ha_system_config`
-VALUES (29, 'sms_access_key_secret', 'text', '阿里AccessKeySecret', 5, '', '', '', NULL, 0, 'system', 1, 1736217106,
+VALUES (29, 'sms_access_key_secret', 'text', '阿里 AccessKey Secret', 5, '',
+        '号码认证服务（Dypnsapi）的 AccessKey Secret', '', NULL, 0, 'system', 1, 1736217106,
         1736217106);
 INSERT INTO `ha_system_config`
-VALUES (30, 'sms_sign_name', 'text', '签名', 5, '', '', '', NULL, 0, 'system', 1, 1736217146, 1736217153);
+VALUES (30, 'sms_sign_name', 'text', '短信签名', 5, '', '使用号码认证控制台赠送的签名名称，暂不支持自定义签名', '', NULL,
+        0, 'system', 1, 1736217146, 1736217153);
 INSERT INTO `ha_system_config`
-VALUES (31, 'sms_code_template', 'text', '验证码模板', 5, '',
-        '模板中使用的变量只能是code,如果不是的话,请先修改或者重新申请一个把变量名换用code', '', NULL, 0, 'system', 1,
+VALUES (31, 'sms_code_template', 'text', '短信模板 CODE', 5, '',
+        '使用号码认证控制台赠送的模板 CODE；模板变量须为 code，验证码由 ##code## 占位符交由阿里云生成', '', NULL, 0,
+        'system', 1,
         1736217219, 1736217219);
 INSERT INTO `ha_system_config`
 VALUES (32, 'is_reg', 'switchs', '开启注册', 2, '1|开启\n0|关闭', '', '0', NULL, 0, 'system', 1, 1736217376,
@@ -249,6 +253,16 @@ INSERT INTO `ha_system_config`
 VALUES (69, 'baidu_push_domain', 'text', '百度 PUSH 域名', 9, '', '推送域名，需包含http://或https:// 无需/结尾；必须与百度站长平台中已验证的站点一致', '', '', 0, 'system', 1, 1795919698, 1795919698);
 INSERT INTO `ha_system_config`
 VALUES (70, 'baidu_push_token', 'text', '百度 PUSH Token', 9, '', '百度站长平台推送令牌', '', '', 0, 'system', 1, 1795919698, 1795919698);
+INSERT INTO `ha_system_config`
+VALUES (71, 'sms_scheme_name', 'text', '认证方案名称', 5, '',
+        '留空使用默认方案；若控制台创建了方案，发送与核验必须填写同一个方案名称', '', '', 0, 'system', 1, 1797568800,
+        1797568800);
+INSERT INTO `ha_system_config`
+VALUES (72, 'sms_region_id', 'text', 'RegionId', 5, '', '阿里云地域 ID，默认 cn-hangzhou', 'cn-hangzhou', '', 0,
+        'system', 1, 1797568800, 1797568800);
+INSERT INTO `ha_system_config`
+VALUES (73, 'sms_endpoint', 'text', 'Endpoint', 5, '', '号码认证服务接入点，默认 dypnsapi.aliyuncs.com',
+        'dypnsapi.aliyuncs.com', '', 0, 'system', 1, 1797568800, 1797568800);
 
 CREATE TABLE `ha_system_config_group`
 (
@@ -726,6 +740,8 @@ CREATE TABLE `ha_user_info`
     `username`      varchar(64)      NOT NULL COMMENT '用户名',
     `password`      varchar(64)               DEFAULT '' COMMENT '密码',
     `mobile`        varchar(18)               DEFAULT '' COMMENT '手机号',
+    `mobile_verified`    tinyint(1) NOT NULL DEFAULT '0' COMMENT '手机号是否已核验',
+    `mobile_verified_at` int(11)             DEFAULT NULL COMMENT '手机号核验时间',
     `nickname`      varchar(64)               DEFAULT '' COMMENT '昵称',
     `group_id`      int(11)                   DEFAULT '1' COMMENT '用户组',
     `auth_id`       int(11)                   DEFAULT '0' COMMENT '权限组',
