@@ -3,10 +3,10 @@ declare (strict_types=1);
 
 namespace app\logic\system;
 
-use happy\admin\libs\BaseLogic;
 use app\model\system\SystemMenu;
 use app\model\system\SystemModule;
 use app\model\system\SystemNav;
+use happy\admin\libs\BaseLogic;
 use happy\admin\libs\helper\ComposerHelper;
 use think\facade\Db;
 
@@ -90,9 +90,12 @@ class DashboardLogic extends BaseLogic
         }
 
         try {
-            $todayUnique = (int)Db::query(
-                "SELECT COUNT(DISTINCT url) AS c FROM xz_system_spider_logs WHERE create_time >= {$todayStart} AND create_time < {$todayEnd}"
-            )[0]['c'];
+            // 用查询构造器取当前站点表前缀，避免硬编码 xz_ 前缀在其他站点报错
+            $todayUnique = (int)(Db::name('system_spider_logs')
+                ->where('create_time', '>=', $todayStart)
+                ->where('create_time', '<', $todayEnd)
+                ->fieldRaw('COUNT(DISTINCT `url`) AS `c`')
+                ->find()['c'] ?? 0);
         } catch (\Throwable) {
             $todayUnique = 0;
         }

@@ -12,6 +12,7 @@ use think\console\Output;
 use think\db\exception\DataNotFoundException;
 use think\db\exception\DbException;
 use think\db\exception\ModelNotFoundException;
+use think\facade\Db;
 use think\facade\Log;
 
 class IndexNowPush extends Command
@@ -34,6 +35,11 @@ class IndexNowPush extends Command
      * @var string
      */
     protected string $upJsonField = 'index_now';
+    /**
+     * 内容表 IndexNow 生成列可用性缓存：表名 => 列名，null 表示未升级
+     * @var array<string, string|null>
+     */
+    private array $indexNowFlagColumns = [];
     
     protected function configure(): void
     {
@@ -92,9 +98,18 @@ class IndexNowPush extends Command
         $models = $this->app->db->name($model_table)->where('id', '>', 0)->column('title', 'id');
         foreach ($models as $mid => $model_name) {
             $content_table = $module . '_content_' . $mid;
-            $this->app->db->name($content_table)->json(['extend'])->where($this->where)->where(function ($query) {
-                $query->where($this->jsonField, 0)->whereOr($this->jsonField, null);
-            })->field('id,extend')->chunk($num, function ($data) use ($module, $push, $content_table) {
+            $query = $this->app->db->name($content_table);
+            $flagColumn = $this->getIndexNowFlagColumn($content_table);
+            if ($flagColumn !== null) {
+                // 已升级站点：生成列 + (status, delete_time, 生成列, id) 索引，避免 JSON_EXTRACT 全表扫描
+                $query = $query->where($this->where)->where($flagColumn, 0);
+            } else {
+                // 未升级站点回退原 JSON 查询
+                $query = $query->json(['extend'])->where($this->where)->where(function ($query) {
+                    $query->where($this->jsonField, 0)->whereOr($this->jsonField, null);
+                });
+            }
+            $query->field('id,extend')->chunk($num, function ($data) use ($module, $push, $content_table) {
                 $urls = $this->createContentUrl($module, $data);
                 $ret = $push->pushUrls($urls);
                 if ($ret['code'] == 1) {
@@ -107,7 +122,26 @@ class IndexNowPush extends Command
         }
         $this->output->info('推送完成');
     }
-    
+
+    /**
+     * 获取内容表的 IndexNow 生成列（由升级 U2026121803 创建），未升级返回 null
+     * @param string $table
+     * @return string|null
+     */
+    private function getIndexNowFlagColumn(string $table): ?string
+    {
+        if (array_key_exists($table, $this->indexNowFlagColumns)) {
+            return $this->indexNowFlagColumns[$table];
+        }
+        $column = 'extend_' . $this->upJsonField;
+        $names = array_map(
+            static fn(array $row): string => (string)($row['Field'] ?? $row['FIELD'] ?? ''),
+            Db::query("SHOW COLUMNS FROM `{$table}`")
+        );
+
+        return $this->indexNowFlagColumns[$table] = in_array($column, $names, true) ? $column : null;
+    }
+
     /**
      * 创建内容链接
      * @param string $module
