@@ -68,6 +68,35 @@ class Post extends BaseUser
             } catch (DbException $e) {
                 continue;
             }
+            // sites 频道认证状态存于 sites_content_{mid} 分表（主表 cert_* 不会同步更新），
+            // 按 mid 分组一次取回，供投稿列表渲染认证入口。
+            $certMap = [];
+            if ($module === 'sites' && !empty($items)) {
+                $idsByMid = [];
+                foreach ($items as $it) {
+                    $idsByMid[(int)$it['mid']][] = (int)$it['id'];
+                }
+                foreach ($idsByMid as $mid => $ids) {
+                    if ($mid <= 0 || empty($ids)) {
+                        continue;
+                    }
+                    try {
+                        $certRows = Db::name('sites_content_' . $mid)
+                            ->whereIn('id', $ids)
+                            ->field('id,cert_status,cert_uid')
+                            ->select()
+                            ->toArray();
+                    } catch (DbException $e) {
+                        continue;
+                    }
+                    foreach ($certRows as $cr) {
+                        $certMap[(int)$cr['id']] = [
+                            'status' => (int)($cr['cert_status'] ?? 0),
+                            'uid' => (int)($cr['cert_uid'] ?? 0),
+                        ];
+                    }
+                }
+            }
             foreach ($items as $item) {
                 $item['module'] = $module;
                 $item['module_title'] = $meta['title'];
@@ -82,6 +111,27 @@ class Post extends BaseUser
                     default => '未知',
                 };
                 $item['create_time_text'] = date('Y-m-d H:i:s', (int)$item['create_time']);
+                // 认证入口（仅 sites 频道）：以分表状态为准，避免展示无效链接
+                $item['cert_status'] = 0;
+                $item['cert_text'] = '';
+                $item['cert_url'] = '';
+                if ($module === 'sites') {
+                    $cert = $certMap[(int)$item['id']] ?? ['status' => 0, 'uid' => 0];
+                    $item['cert_status'] = $cert['status'];
+                    if ($cert['status'] === 2) {
+                        $item['cert_text'] = '已认证';
+                    } elseif ($cert['status'] === 1) {
+                        if ($cert['uid'] === $uid) {
+                            $item['cert_text'] = '查看验证';
+                            $item['cert_url'] = (string)urls('user/certify/verify', ['id' => $item['id']]);
+                        } else {
+                            $item['cert_text'] = '他人认证中';
+                        }
+                    } else {
+                        $item['cert_text'] = '认领网站';
+                        $item['cert_url'] = (string)urls('user/certify/apply', ['id' => $item['id']]);
+                    }
+                }
                 $rows[] = $item;
             }
         }
