@@ -10,6 +10,7 @@ use app\model\user\UserLoginLog;
 use app\model\user\UserOauth;
 use happy\admin\libs\Forms;
 use happy\admin\libs\helper\EventHelper;
+use happy\admin\libs\helper\SmsHelper;
 use think\db\exception\DataNotFoundException;
 use think\db\exception\DbException;
 use think\db\exception\ModelNotFoundException;
@@ -166,6 +167,113 @@ class Index extends BaseUser
         }
         UserOauth::where(['uid' => $this->user['id'], 'type' => $type])->delete();
         $this->success('已解除绑定', [], urls('user/index/oauth'));
+    }
+
+    /**
+     * 认证手机号：面向非手机号注册（如第三方登录）或未完成短信核验的账号补充手机号并核验
+     * @return string
+     */
+    public function mobile(): string
+    {
+        $row = UserInfo::where('id', (int)$this->user['id'])
+            ->field('mobile,mobile_verified,mobile_verified_at')->find();
+        $mobile = (string)($row['mobile'] ?? '');
+        $verified = $mobile !== '' && (int)($row['mobile_verified'] ?? 0) === 1;
+
+        if ($this->request->isPost()) {
+            if ($verified) {
+                $this->error('当前账号已完成手机号认证');
+            }
+            $this->verifyMobile($mobile);
+        }
+
+        $this->assign([
+            'mobile'             => $mobile,
+            'mobile_mask'        => $mobile !== '' ? substr($mobile, 0, 3) . '****' . substr($mobile, -4) : '',
+            'mobile_verified'    => $verified ? 1 : 0,
+            'mobile_verified_at' => (int)($row['mobile_verified_at'] ?? 0),
+            'sms_send_url'       => (string)urls('user/index/sendMobileSms'),
+        ]);
+        return $this->fetch();
+    }
+
+    /**
+     * 发送手机号认证短信验证码（仅 POST + AJAX）
+     * 验证码由阿里云生成与核验，本站会话仅绑定发送过的手机号，不保存验证码明文。
+     * @return void
+     */
+    public function sendMobileSms(): void
+    {
+        if (!$this->request->isPost()) {
+            $this->error('请求方式不正确');
+        }
+        $row = UserInfo::where('id', (int)$this->user['id'])->field('mobile,mobile_verified')->find();
+        $boundMobile = (string)($row['mobile'] ?? '');
+        if ($boundMobile !== '' && (int)($row['mobile_verified'] ?? 0) === 1) {
+            $this->error('当前账号已完成手机号认证');
+        }
+
+        $input = trim((string)$this->request->post('mobile', ''));
+        // 已绑定手机号时一律以数据库值为准，忽略前端传入（脱敏展示值不可回传）
+        $mobile = $boundMobile !== '' ? $boundMobile : $input;
+        if (!preg_match('/^1[3-9]\d{9}$/', $mobile)) {
+            $this->error('手机号码格式错误');
+        }
+        if (!UserInfo::where('mobile', $mobile)->where('id', '<>', (int)$this->user['id'])->findOrEmpty()->isEmpty()) {
+            $this->error('该手机号已被其他账号绑定');
+        }
+
+        $lastTime = (int)$this->app->session->get('uc_mobile_sms_last_time', 0);
+        if ($lastTime > 0 && time() - $lastTime < 60) {
+            $this->error('发送过于频繁，请 60 秒后重试');
+        }
+
+        $result = SmsHelper::instance()->send($mobile);
+        if (empty($result['success'])) {
+            $this->error((string)($result['msg'] ?? '验证码发送失败'));
+        }
+
+        $this->app->session->set('uc_mobile_sms_mobile', $mobile);
+        $this->app->session->set('uc_mobile_sms_last_time', time());
+        $this->success('验证码已发送');
+    }
+
+    /**
+     * 核验短信验证码并写入手机号认证状态
+     * @param string $boundMobile 账号已绑定手机号（为空时允许本次提交新手机号）
+     * @return void
+     */
+    private function verifyMobile(string $boundMobile): void
+    {
+        $mobile = $boundMobile !== '' ? $boundMobile : trim((string)$this->request->post('mobile', ''));
+        $code = trim((string)$this->request->post('sms_code', ''));
+        if (!preg_match('/^1[3-9]\d{9}$/', $mobile)) {
+            $this->error('请输入正确的手机号');
+        }
+        if ($code === '') {
+            $this->error('请输入短信验证码');
+        }
+        if (hash_equals((string)$this->app->session->get('uc_mobile_sms_mobile', ''), $mobile) === false) {
+            $this->error('请先获取短信验证码');
+        }
+        if (!UserInfo::where('mobile', $mobile)->where('id', '<>', (int)$this->user['id'])->findOrEmpty()->isEmpty()) {
+            $this->error('该手机号已被其他账号绑定');
+        }
+
+        $result = SmsHelper::instance()->verify($mobile, $code);
+        if (empty($result['success'])) {
+            $this->error((string)($result['msg'] ?? '验证码错误或已失效'));
+        }
+
+        UserInfo::where('id', (int)$this->user['id'])->update([
+            'mobile'             => $mobile,
+            'mobile_verified'    => 1,
+            'mobile_verified_at' => time(),
+        ]);
+        $this->app->session->set('user', UserInfo::findOrEmpty((int)$this->user['id'])->hidden(['password'])->toArray());
+        $this->app->session->delete('uc_mobile_sms_mobile');
+        $this->app->session->delete('uc_mobile_sms_last_time');
+        $this->success('手机号认证成功');
     }
 
     /**

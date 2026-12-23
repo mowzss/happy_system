@@ -127,7 +127,7 @@ VALUES (30, 'sms_sign_name', 'text', '短信签名', 5, '', '使用号码认证�
         0, 'system', 1, 1736217146, 1736217153);
 INSERT INTO `ha_system_config`
 VALUES (31, 'sms_code_template', 'text', '短信模板 CODE', 5, '',
-        '使用号码认证控制台赠送的模板 CODE；模板变量须为 code，验证码由 ##code## 占位符交由阿里云生成', '', NULL, 0,
+        '使用号码认证控制台赠送的模板 CODE；模板变量须为 code、min，验证码由 ##code## 占位符交由阿里云生成，min 为有效分钟数', '', NULL, 0,
         'system', 1,
         1736217219, 1736217219);
 INSERT INTO `ha_system_config`
@@ -597,6 +597,8 @@ INSERT INTO `ha_system_nav`
 VALUES (9, 4, '登录记录', '', 'pc_user', '', '', 'user/login_log/index', '', 1, '', 0, 1, NULL);
 INSERT INTO `ha_system_nav`
 VALUES (10, 4, '第三方账号', '', 'pc_user', '', '', 'user/index/oauth', '', 1, '', 30, 1, NULL);
+INSERT INTO `ha_system_nav`
+VALUES (16, 4, '认证手机号', '', 'pc_user', '', '', 'user/index/mobile', '', 1, '', 60, 1, NULL);
 
 CREATE TABLE `ha_system_operation_log`
 (

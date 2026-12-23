@@ -69,7 +69,7 @@ class U2026121801
             [
                 'name' => 'sms_code_template',
                 'title' => '短信模板 CODE',
-                'help' => '使用号码认证控制台赠送的模板 CODE；模板变量须为 code，验证码由 ##code## 占位符交由阿里云生成',
+                'help' => '使用号码认证控制台赠送的模板 CODE；模板变量须为 code、min，验证码由 ##code## 占位符交由阿里云生成，min 为有效分钟数',
                 'value' => '',
             ],
             [
