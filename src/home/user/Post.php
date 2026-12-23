@@ -4,6 +4,7 @@ declare (strict_types=1);
 namespace app\home\user;
 
 use app\common\controllers\BaseUser;
+use app\model\user\UserInfo;
 use happy\admin\libs\Forms;
 use happy\admin\libs\helper\CodeHelper;
 use mowzs\cms\logic\ContentBaseLogic;
@@ -155,6 +156,11 @@ class Post extends BaseUser
      */
     public function add(string $module = '', int $cid = 0)
     {
+        $gate = $this->mobileVerifyGate();
+        if ($gate !== null) {
+            return $gate;
+        }
+
         $module = $module !== '' ? $module : (string)$this->request->param('module', '');
         $cid = $cid ?: (int)$this->request->param('cid', 0);
 
@@ -189,6 +195,11 @@ class Post extends BaseUser
      */
     public function edit(string $module = '', int $id = 0)
     {
+        $gate = $this->mobileVerifyGate();
+        if ($gate !== null) {
+            return $gate;
+        }
+
         $module = $module !== '' ? $module : (string)$this->request->param('module', '');
         $id = $id ?: (int)$this->request->param('id', 0);
         if ($module === '' || $id <= 0) {
@@ -253,6 +264,8 @@ class Post extends BaseUser
      */
     private function handleSave(string $module, int $id): void
     {
+        // POST 分支直接拦截（mobileVerifyGate 调用 error 中断），防止绕过页面直接提交
+        $this->mobileVerifyGate();
         if ($module === '') {
             $this->error('投稿频道不能为空');
         }
@@ -306,6 +319,36 @@ class Post extends BaseUser
             $this->error(($id > 0 ? '修改' : '投稿') . '失败：' . $e->getMessage());
         }
         $this->success($id > 0 ? '修改成功，请等待审核' : '投稿成功，请等待审核', '', (string)urls('user/post/index'));
+    }
+
+    /**
+     * 手机号认证拦截：覆盖选择频道、新增、编辑与提交保存全部投稿入口。
+     * 以数据库 mobile_verified 为准（需同时存在 mobile），避免旧会话缺字段或前端伪造；
+     * GET 返回用户中心风格的拦截提示页，POST 直接 error 中断。
+     *
+     * @return string|null 未认证时返回提示页渲染结果，已认证返回 null
+     */
+    private function mobileVerifyGate(): ?string
+    {
+        $row = UserInfo::where('id', (int)$this->user['id'])
+            ->field('mobile,mobile_verified')->find();
+        if ($row && !empty($row['mobile']) && (int)$row['mobile_verified'] === 1) {
+            return null;
+        }
+        if ($this->request->isPost()) {
+            $this->error('请先完成手机号认证后再投稿');
+        }
+        $mobile = (string)($row['mobile'] ?? '');
+        $this->assign([
+            'mobile' => $mobile,
+            'mobile_mask' => $mobile !== '' ? substr($mobile, 0, 3) . '****' . substr($mobile, -4) : '',
+        ]);
+        try {
+            return $this->fetch('mobile_required');
+        } catch (TemplateNotFoundException $e) {
+            // 兼容未部署新模板的站点
+            $this->error('请先完成手机号认证后再投稿');
+        }
     }
 
     /**
