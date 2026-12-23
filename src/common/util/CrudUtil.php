@@ -38,9 +38,10 @@ class CrudUtil
             if (isset($button['del']) && $button['del'] === false) {
                 continue;
             }
-            
+
+            $event = $button['event'] ?? '';
             // 设置默认名称
-            $name = isset($button['name']) && !empty($button['name']) ? $button['name'] : ($button['event'] === 'edit' ? '编辑' : ($button['event'] === 'del' ? '删除' : ($button['event'] === 'add' ? '添加' : '')));
+            $name = isset($button['name']) && !empty($button['name']) ? $button['name'] : ($event === 'edit' ? '编辑' : ($event === 'del' ? '删除' : ($event === 'add' ? '添加' : '')));
             
             // 构建URL并替换占位符为 {{d.xx}}
             $url = isset($button['url']) ? preg_replace_callback('/__([\w]+)__/i', function ($ar) {
@@ -49,12 +50,22 @@ class CrudUtil
             
             // 设置默认类名，根据 type 判断是否添加 layui-btn-xs
             $className = 'layui-btn ' . ($type !== 'top' ? 'layui-btn-xs ' : 'layui-btn-sm ') . (!empty($button['class']) ? $button['class'] : '');
-            if ($button['event'] === 'del') {
+            if ($event === 'del') {
                 $className .= ' layui-btn-danger'; // 为删除按钮添加危险样式
             }
-            
-            // 设置事件属性
-            $eventAttr = !empty($button['event']) ? "lay-event=\"{$button['event']}\"" : '';
+
+            // 声明式动作按钮由 layModal 的 body 委托接管。若同时输出 lay-event，
+            // layui table 的事件处理会阻止冒泡，导致 data-confirm-ajax 等属性完全不生效。
+            $extra = (isset($button['extra']) && is_array($button['extra'])) ? $button['extra'] : [];
+            $modalActions = ['data-confirm-ajax', 'data-ajax', 'data-modal', 'data-open'];
+            $hasModalAction = false;
+            foreach ($modalActions as $action) {
+                if (!empty($extra[$action])) {
+                    $hasModalAction = true;
+                    break;
+                }
+            }
+            $eventAttr = !empty($event) && !$hasModalAction ? "lay-event=\"{$event}\"" : '';
             
             // 根据 type 添加特定属性
             $typeAttr = '';
